@@ -23,6 +23,7 @@ class GeneralPolishPrep(base_classes.PrepPackageBaseClass):
     """Prepares records by applying polishing rules."""
 
     settings_class = colrev.package_manager.package_settings.DefaultSettings
+    standalone_supported = True
 
     ci_supported: bool = Field(default=True)
 

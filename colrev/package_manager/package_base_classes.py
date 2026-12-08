@@ -220,6 +220,7 @@ class PrepPackageBaseClass(ABC):
     """
 
     ci_supported: bool
+    standalone_supported: typing.ClassVar[bool] = False
 
     settings_class: typing.Type[colrev.package_manager.package_settings.DefaultSettings]
     source_correction_hint: str

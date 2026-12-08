@@ -25,6 +25,7 @@ class DBLPMetadataPrep(base_classes.PrepPackageBaseClass):
     """Prepares records based on dblp.org metadata."""
 
     ci_supported: bool = Field(default=True)
+    standalone_supported = True
     settings_class = colrev.package_manager.package_settings.DefaultSettings
 
     source_correction_hint = (
@@ -44,13 +45,13 @@ class DBLPMetadataPrep(base_classes.PrepPackageBaseClass):
         self.logger = logger or logging.getLogger(__name__)
         self.settings = self.settings_class(**settings)
         self.prep_operation = prep_operation
+        review_manager = getattr(prep_operation, "review_manager", None)
+        sources = review_manager.settings.sources if review_manager else []
 
         # DBLP as an md-prep source
         dblp_md_filename = Path("data/search/md_dblp.bib")
         dblp_md_source_l = [
-            s
-            for s in self.prep_operation.review_manager.settings.sources
-            if s.search_results_path == dblp_md_filename
+            s for s in sources if s.search_results_path == dblp_md_filename
         ]
         if dblp_md_source_l:
             search_file = dblp_md_source_l[0]
@@ -68,7 +69,7 @@ class DBLPMetadataPrep(base_classes.PrepPackageBaseClass):
 
         self.dblp_prefixes = [
             s.get_origin_prefix()
-            for s in prep_operation.review_manager.settings.sources
+            for s in sources
             if s.search_results_path == "colrev.dblp"
         ]
 
@@ -88,11 +89,15 @@ class DBLPMetadataPrep(base_classes.PrepPackageBaseClass):
         if any(
             dblp_prefix in o
             for dblp_prefix in self.dblp_prefixes
-            for o in record.data[Fields.ORIGIN]
+            for o in record.data.get(Fields.ORIGIN, [])
         ):
             # Already linked to a dblp record
             return record
 
-        self.dblp_source.prep_link_md(prep_operation=self.prep_operation, record=record)
+        self.dblp_source.prep_link_md(
+            prep_operation=self.prep_operation,
+            record=record,
+            save_feed=not getattr(self.prep_operation, "standalone", False),
+        )
 
         return record

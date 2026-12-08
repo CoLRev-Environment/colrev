@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import contextlib
+import os
 import re
 import typing
 import urllib
@@ -26,6 +27,8 @@ from colrev.packages.crossref.src import record_transformer
 
 LIMIT = 1000
 MAXOFFSET = 10000
+CROSSREF_EMAIL_ENV_VAR = "CROSSREF_EMAIL"
+_DEFAULT_EMAIL = "my@email.edu"
 
 SESSION = requests_cache.CachedSession(
     str(Filepaths.LOCAL_ENVIRONMENT_DIR / Path("crossref_cache.sqlite")),
@@ -310,6 +313,8 @@ class Endpoint:
 class CrossrefAPI:
     """Crossref API."""
 
+    _default_email_warning_shown = False
+
     ISSN_REGEX = r"^\d{4}-?\d{3}[\dxX]$"
     YEAR_SCOPE_REGEX = r"^\d{4}-\d{4}$"
 
@@ -327,7 +332,7 @@ class CrossrefAPI:
         self,
         *,
         url: str,
-        email: str = "my@email.edu",
+        email: str = _DEFAULT_EMAIL,
         rerun: bool = False,
         cache: typing.Optional[bool] = None,
     ):
@@ -336,12 +341,16 @@ class CrossrefAPI:
             raise AssertionError(f"Unexpected URL: {url}")
         self.url = url
 
+        email = os.getenv(CROSSREF_EMAIL_ENV_VAR) or email
         self.email = email
-        if email == "my@email.edu":
-            # warn
+        if email == _DEFAULT_EMAIL and not CrossrefAPI._default_email_warning_shown:
+            CrossrefAPI._default_email_warning_shown = True
             print(
                 "Warning: Using default email for Crossref API. "
-                "Please set a valid email to comply with Crossref's polite usage policy."
+                "Please set a valid email to comply with Crossref's polite usage policy. "
+                "Set it with:\n  "
+                f'{Colors.ORANGE}export {CROSSREF_EMAIL_ENV_VAR}="your@email.com"'
+                f"{Colors.END}"
             )
 
         self.rerun = rerun

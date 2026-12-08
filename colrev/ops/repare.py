@@ -503,12 +503,13 @@ class Repare(colrev.process.operation.Operation):
             search_path = source.search_results_path  # e.g., data/search/crossref.bib
 
             try:
-                feed_records = load_primary(
-                    search_path,
-                    mapping_fields={Fields.MD_PROV, Fields.D_PROV},
-                    list_fields={Fields.ORIGIN},
+                origin_prefix_to_ids[prefix] = set(
+                    load_primary(
+                        search_path,
+                        mapping_fields={Fields.MD_PROV, Fields.D_PROV},
+                        list_fields={Fields.ORIGIN},
+                    ).keys()
                 )
-                origin_prefix_to_ids[prefix] = set(feed_records.keys())
             except FileNotFoundError:
                 # If the search results file doesn't exist, we cannot validate origins safely.
                 self.review_manager.logger.warning(

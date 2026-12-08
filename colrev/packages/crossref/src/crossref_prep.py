@@ -25,6 +25,7 @@ class CrossrefMetadataPrep(base_classes.PrepPackageBaseClass):
     """Prepares records based on crossref.org metadata."""
 
     settings_class = colrev.package_manager.package_settings.DefaultSettings
+    standalone_supported = True
 
     ci_supported: bool = Field(default=True)
 
@@ -46,13 +47,13 @@ class CrossrefMetadataPrep(base_classes.PrepPackageBaseClass):
         self.logger = logger or logging.getLogger(__name__)
         self.settings = self.settings_class(**settings)
         self.prep_operation = prep_operation
+        review_manager = getattr(prep_operation, "review_manager", None)
+        sources = review_manager.settings.sources if review_manager else []
 
         # Crossref as an md-prep source
         crossref_md_filename = Path("data/search/md_crossref.bib")
         crossref_md_source_l = [
-            s
-            for s in self.prep_operation.review_manager.settings.sources
-            if s.search_results_path == crossref_md_filename
+            s for s in sources if s.search_results_path == crossref_md_filename
         ]
         if crossref_md_source_l:
             search_file = crossref_md_source_l[0]
@@ -73,9 +74,7 @@ class CrossrefMetadataPrep(base_classes.PrepPackageBaseClass):
         )
 
         self.crossref_prefixes = [
-            s.get_origin_prefix()
-            for s in prep_operation.review_manager.settings.sources
-            if s.platform == "colrev.crossref"
+            s.get_origin_prefix() for s in sources if s.platform == "colrev.crossref"
         ]
 
     def check_availability(self) -> None:
@@ -94,12 +93,14 @@ class CrossrefMetadataPrep(base_classes.PrepPackageBaseClass):
         if any(
             crossref_prefix in o
             for crossref_prefix in self.crossref_prefixes
-            for o in record.data[Fields.ORIGIN]
+            for o in record.data.get(Fields.ORIGIN, [])
         ):
             # Already linked to a crossref record
             return record
 
         self.crossref_source.prep_link_md(
-            prep_operation=self.prep_operation, record=record
+            prep_operation=self.prep_operation,
+            record=record,
+            save_feed=not getattr(self.prep_operation, "standalone", False),
         )
         return record

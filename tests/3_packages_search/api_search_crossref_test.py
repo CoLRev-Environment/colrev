@@ -7,6 +7,7 @@ import pytest
 import requests_mock
 
 import colrev.record.record_prep
+from colrev.packages.crossref.src import crossref_api
 from colrev.packages.crossref.src.crossref_api import query_doi
 
 # pylint: disable=line-too-long
@@ -138,3 +139,36 @@ def test_crossref_query(  # type: ignore
         expected = colrev.record.record_prep.PrepRecord(expected_dict)
 
         assert actual.data == expected.data
+
+
+def test_crossref_email_environment_variable(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The configured Crossref email overrides the caller's email."""
+    monkeypatch.setenv(crossref_api.CROSSREF_EMAIL_ENV_VAR, "user@example.com")
+    monkeypatch.setattr(crossref_api.CrossrefAPI, "_default_email_warning_shown", False)
+
+    api = crossref_api.CrossrefAPI(
+        url="https://api.crossref.org/works", email="git@example.com"
+    )
+
+    assert api.email == "user@example.com"
+    assert capsys.readouterr().out == ""
+
+
+def test_crossref_default_email_warning_printed_once(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The default email warning is emitted only once per process."""
+    monkeypatch.delenv(crossref_api.CROSSREF_EMAIL_ENV_VAR, raising=False)
+    monkeypatch.setattr(crossref_api.CrossrefAPI, "_default_email_warning_shown", False)
+
+    for _ in range(2):
+        crossref_api.CrossrefAPI(url="https://api.crossref.org/works")
+
+    output = capsys.readouterr().out
+    assert output.count("Warning: Using default email for Crossref API.") == 1
+    assert (
+        'Set it with:\n  \033[93mexport CROSSREF_EMAIL="your@email.com"\033[0m'
+        in output
+    )

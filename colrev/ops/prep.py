@@ -36,6 +36,7 @@ from colrev.constants import Fields
 from colrev.constants import FieldSet
 from colrev.constants import OperationsType
 from colrev.constants import RecordState
+from colrev.ops.prep_package import run_prep_package
 from colrev.package_manager.package_manager import PackageManager
 
 if typing.TYPE_CHECKING:  # pragma: no cover
@@ -219,8 +220,12 @@ class Prep(colrev.process.operation.Operation):
             prior = preparation_record.copy_prep_rec()
 
             start_time = datetime.now()
-            preparation_record = endpoint.prepare(
-                preparation_record, self.quality_model
+            preparation_record = colrev.record.record_prep.PrepRecord(
+                run_prep_package(
+                    endpoint=endpoint,
+                    record=preparation_record,
+                    quality_model=self.quality_model,
+                ).data
             )
             self._add_stats(
                 start_time=start_time,

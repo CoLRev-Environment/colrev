@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+import json
 import subprocess  # nosec
 import sys
 import time
@@ -701,6 +702,135 @@ def load(
     load_operation.main(keep_ids=keep_ids)
 
 
+def _standalone_prep_conflicts(params: dict) -> list[str]:
+    """Return project-only options used with standalone file mode."""
+    conflicting_options = [
+        (bool(params["add"] or params["params"]), "--add/--params"),
+        (bool(params["debug"] or params["commit_sha"]), "--debug/--commit-sha"),
+        (params["cpu"] is not None, "--cpu"),
+        (params["setup_custom_script"], "--setup-custom-script"),
+        (params["polish"], "--polish"),
+        (params["force"], "--force"),
+    ]
+    return [option for is_set, option in conflicting_options if is_set]
+
+
+def _parse_standalone_package_config(package_config: typing.Optional[str]) -> dict:
+    """Parse and validate JSON configuration for standalone packages."""
+    if package_config is None:
+        return {}
+    try:
+        parsed_config = json.loads(package_config)
+    except json.JSONDecodeError as exc:
+        raise click.BadParameter(
+            f"Invalid JSON: {exc.msg}", param_hint="--package-config"
+        ) from exc
+    if not isinstance(parsed_config, dict):
+        raise click.BadParameter(
+            "Expected a JSON object keyed by package identifier.",
+            param_hint="--package-config",
+        )
+    return parsed_config
+
+
+class _StandalonePrepProgress:
+    """Render standalone preparation updates on stderr."""
+
+    def __init__(self, *, stream: typing.TextIO) -> None:
+        self.stream = stream
+        self.is_tty = stream.isatty()
+        self.line_width = 0
+        self.line_active = False
+
+    def update(
+        self,
+        record_index: int,
+        total_records: int,
+        record_id: str,
+        package_identifier: typing.Optional[str],
+        skipped_records: int,
+    ) -> None:
+        """Report package starts and record completions."""
+        if total_records == 0:
+            skipped_message = (
+                f"; skipped {skipped_records} already md_prepared"
+                if skipped_records
+                else ""
+            )
+            self.stream.write(f"No records to prepare{skipped_message}.\n")
+            self.stream.flush()
+            return
+
+        status = "Preparing" if package_identifier is not None else "Prepared"
+        skipped_message = (
+            f" ({skipped_records} md_prepared skipped)" if skipped_records else ""
+        )
+        message = (
+            f"{status} {record_index}/{total_records}{skipped_message}: {record_id}"
+        )
+        if package_identifier is not None:
+            message += f" [{package_identifier}]"
+
+        if not self.is_tty:
+            interval = max(1, (total_records + 9) // 10)
+            if package_identifier is not None:
+                if record_index != 1 and record_index % interval != 0:
+                    return
+            elif record_index != total_records and record_index % interval != 0:
+                return
+            self.stream.write(message + "\n")
+            self.stream.flush()
+            return
+
+        self.stream.write("\r" + message + " " * max(0, self.line_width - len(message)))
+        self.stream.flush()
+        self.line_width = max(self.line_width, len(message))
+        self.line_active = True
+
+    def finish(self) -> None:
+        """Move to a fresh line after an interactive progress update."""
+        if self.is_tty and self.line_active:
+            self.stream.write("\n")
+            self.stream.flush()
+            self.line_active = False
+
+
+def _run_standalone_prep(ctx: click.Context) -> None:
+    """Run file preparation without initializing a CoLRev project."""
+    params = ctx.params
+    incompatible_options = _standalone_prep_conflicts(params)
+    if incompatible_options:
+        raise click.UsageError(
+            "Standalone --file mode cannot be combined with "
+            + ", ".join(incompatible_options)
+        )
+
+    selected_packages = (
+        None
+        if params["packages"] is None
+        else [package.strip() for package in params["packages"].split(",")]
+    )
+    parsed_package_config = _parse_standalone_package_config(params["package_config"])
+    from colrev.ops.prep_standalone import prepare_standalone_file
+
+    progress = _StandalonePrepProgress(stream=click.get_text_stream("stderr"))
+    try:
+        prepared_file = prepare_standalone_file(
+            input_file=params["file_path"],
+            output_file=params["output_file"],
+            packages=selected_packages,
+            package_config=parsed_package_config,
+            progress_callback=progress.update,
+            mark_prepared=not params["no_mark_prepared"],
+            verbose=params["verbose"],
+        )
+    except colrev_exceptions.CoLRevException as exc:
+        raise click.ClickException(str(exc)) from exc
+    finally:
+        progress.finish()
+    print(f"Prepared bibliography written to {prepared_file}")
+
+
 @main.command(help_priority=6)
 @click.option(
     "-a",
@@ -768,6 +898,34 @@ def load(
     default=False,
     help="Force mode",
 )
+@click.option(
+    "--file",
+    "file_path",
+    type=click.Path(path_type=Path),
+    help="Prepare a BibTeX file outside a CoLRev project and show progress.",
+)
+@click.option(
+    "--output",
+    "output_file",
+    type=click.Path(path_type=Path),
+    help="Write standalone preparation results to this file (default: update --file in place).",
+)
+@click.option(
+    "--packages",
+    type=str,
+    help="Comma-separated standalone prep packages, in execution order (default: colrev.crossref).",
+)
+@click.option(
+    "--package-config",
+    type=str,
+    help="Package settings as a JSON object keyed by package identifier.",
+)
+@click.option(
+    "--no-mark-prepared",
+    is_flag=True,
+    default=False,
+    help="Do not set colrev_status=md_prepared in standalone file mode.",
+)
 @click.pass_context
 @catch_exception(handle=(colrev_exceptions.CoLRevException))
 def prep(
@@ -782,11 +940,39 @@ def prep(
     setup_custom_script: bool,
     verbose: bool,
     force: bool,
+    file_path: typing.Optional[Path],
+    output_file: typing.Optional[Path],
+    packages: typing.Optional[str],
+    package_config: typing.Optional[str],
+    no_mark_prepared: bool,
 ) -> None:
-    """Prepare records.
+    """Prepare records in a CoLRev project or an individual BibTeX file.
+
+    Standalone usage examples:
+
+    \b
+        colrev prep --file references.bib
+        colrev prep --file references.bib --packages colrev.crossref,colrev.dblp
+        colrev prep --file references.bib --output prepared.bib
+        colrev prep --file references.bib --no-mark-prepared
 
     Docs: https://colrev-environment.github.io/colrev/manual/metadata_retrieval/prep.html
     """
+    if file_path is not None:
+        _run_standalone_prep(ctx)
+        return
+
+    if (
+        output_file is not None
+        or packages is not None
+        or package_config is not None
+        or no_mark_prepared
+    ):
+        raise click.UsageError(
+            "--output, --packages, --package-config, and --no-mark-prepared "
+            "require --file."
+        )
+
     try:
         review_manager = get_review_manager(
             ctx,

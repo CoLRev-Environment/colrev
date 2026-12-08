@@ -408,6 +408,7 @@ class DBLPSearchSource(base_classes.SearchSourcePackageBaseClass):
 
         return record
 
+    # pylint: disable=too-many-branches
     def prep_link_md(
         self,
         prep_operation: colrev.ops.prep.Prep,
@@ -416,7 +417,10 @@ class DBLPSearchSource(base_classes.SearchSourcePackageBaseClass):
         timeout: int = 60,
     ) -> colrev.record.record.Record:
         """Retrieve masterdata from DBLP based on similarity with the record provided."""
-        if any(self.origin_prefix in o for o in record.data[Fields.ORIGIN]):
+        if any(
+            self.origin_prefix in origin
+            for origin in record.data.get(Fields.ORIGIN, [])
+        ):
             # Already linked to a crossref record
             return record
         if Fields.TITLE not in record.data:
@@ -449,47 +453,58 @@ class DBLPSearchSource(base_classes.SearchSourcePackageBaseClass):
             try:
                 self.dblp_lock.acquire(timeout=60)
 
-                # Note : need to reload file
-                # because the object is not shared between processes
-                dblp_feed = colrev.ops.search_api_feed.SearchAPIFeed(
-                    source_identifier=self.source_identifier,
-                    search_source=self.search_source,
-                    update_only=False,
-                    prep_mode=True,
-                    records=prep_operation.review_manager.dataset.load_records_dict(),
-                    logger=self.logger,
-                    verbose_mode=self.verbose_mode,
-                )
-
-                dblp_feed.add_update_record(retrieved_record)
+                dblp_feed = None
+                if save_feed:
+                    # Reload because the object is not shared between processes.
+                    dblp_feed = colrev.ops.search_api_feed.SearchAPIFeed(
+                        source_identifier=self.source_identifier,
+                        search_source=self.search_source,
+                        update_only=False,
+                        prep_mode=True,
+                        records=prep_operation.review_manager.dataset.load_records_dict(),
+                        logger=self.logger,
+                        verbose_mode=self.verbose_mode,
+                    )
+                    dblp_feed.add_update_record(retrieved_record)
 
                 # Assign schema
                 retrieved_record.data[Fields.DBLP_KEY] = retrieved_record.data.pop(
                     "dblp_key"
                 )
 
+                # add_update_record() supplies this origin in project mode;
+                # standalone preparation skips feed creation and needs a fallback.
+                retrieved_origins = retrieved_record.data.get(Fields.ORIGIN, [])
+                dblp_source = (
+                    retrieved_origins[0] if retrieved_origins else self.endpoint
+                )
                 record.merge(
                     retrieved_record,
-                    default_source=retrieved_record.data[Fields.ORIGIN][0],
+                    default_source=dblp_source,
                 )
-                record.set_status(RecordState.md_prepared)
-                if "Withdrawn (according to DBLP)" in record.data.get(
-                    "colrev.dblp.warning", ""
-                ):
-                    record.prescreen_exclude(reason=FieldValues.RETRACTED)
-                    # record.remove_field(key="warning")
+                if save_feed:
+                    record.set_status(RecordState.md_prepared)
+                    if "Withdrawn (according to DBLP)" in record.data.get(
+                        "colrev.dblp.warning", ""
+                    ):
+                        record.prescreen_exclude(reason=FieldValues.RETRACTED)
 
-                prep_operation.review_manager.dataset.save_records_dict(
-                    dblp_feed.get_records(),
-                )
-                dblp_feed.save()
-                self.dblp_lock.release()
-
-            except (colrev_exceptions.NotFeedIdentifiableException,):
-                self.dblp_lock.release()
+                    if dblp_feed is not None:
+                        prep_operation.review_manager.dataset.save_records_dict(
+                            dblp_feed.get_records(),
+                        )
+                        dblp_feed.save()
+            except colrev_exceptions.NotFeedIdentifiableException:
+                pass
+            finally:
+                try:
+                    self.dblp_lock.release()
+                except ValueError:
+                    pass
 
         except colrev_exceptions.ServiceNotAvailableException:
-            if prep_operation.review_manager.force_mode:
+            review_manager = getattr(prep_operation, "review_manager", None)
+            if review_manager and review_manager.force_mode:
                 self.logger.error("Service not available: DBLP")
 
         return record

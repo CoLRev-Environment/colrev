@@ -493,30 +493,37 @@ class CrossrefSearchSource(base_classes.SearchSourcePackageBaseClass):
             try:
                 self.crossref_lock.acquire(timeout=120)
 
-                # Note : need to reload file because the object is not shared between processes
-                crossref_feed = colrev.ops.search_api_feed.SearchAPIFeed(
-                    source_identifier=self.source_identifier,
-                    search_source=self.search_source,
-                    update_only=False,
-                    prep_mode=True,
-                    records=prep_operation.review_manager.dataset.load_records_dict(),
-                    logger=self.logger,
-                    verbose_mode=self.verbose_mode,
+                crossref_feed = None
+                if save_feed:
+                    # Reload because the object is not shared between processes.
+                    crossref_feed = colrev.ops.search_api_feed.SearchAPIFeed(
+                        source_identifier=self.source_identifier,
+                        search_source=self.search_source,
+                        update_only=False,
+                        prep_mode=True,
+                        records=prep_operation.review_manager.dataset.load_records_dict(),
+                        logger=self.logger,
+                        verbose_mode=self.verbose_mode,
+                    )
+                    crossref_feed.add_update_record(retrieved_record)
+
+                # add_update_record() supplies this origin in project mode;
+                # standalone preparation skips feed creation and needs a fallback.
+                retrieved_origins = retrieved_record.data.get(Fields.ORIGIN, [])
+                crossref_source = (
+                    retrieved_origins[0] if retrieved_origins else self.endpoint
                 )
-
-                crossref_feed.add_update_record(retrieved_record)
-
                 record.merge(
                     retrieved_record,
-                    default_source=retrieved_record.data[Fields.ORIGIN][0],
+                    default_source=crossref_source,
                 )
 
                 self._prep_crossref_record(
                     record=record,
-                    crossref_source=retrieved_record.data[Fields.ORIGIN][0],
+                    crossref_source=crossref_source,
                 )
 
-                if save_feed:
+                if save_feed and crossref_feed is not None:
                     prep_operation.review_manager.dataset.save_records_dict(
                         crossref_feed.get_records(),
                     )
