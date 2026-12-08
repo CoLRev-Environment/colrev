@@ -67,18 +67,7 @@ Please consult the :doc:`statements of development status </dev_docs/dev_status>
 Getting started
 ---------------------------------------
 
-After installing `git <https://git-scm.com/>`_ and `docker <https://www.docker.com/>`_ (Docker is optional but recommended):
-
-.. code-block::
-
-   # Create and activate a python virtual environment
-   python -m venv ~/venv-colrev && source ~/venv-colrev/bin/activate
-
-   # Install CoLRev and all CoLRev related packages ...
-   pip install colrev && colrev install all_internal_packages
-
-   # ... and start with the main command
-   colrev status
+Install CoLRev and start your first review with the :doc:`CoLRev installation guide <installation>`.
 
 The CoLRev environment supports the whole literature review process:
 
@@ -141,6 +130,13 @@ The manual is available under the `Creative Commons Attribution-NonCommercial-No
    manual/collaboration
    manual/packages
    manual/appendix
+
+.. toctree::
+   :hidden:
+   :maxdepth: 1
+   :caption: Getting started
+
+   installation
 
 .. toctree::
    :hidden:
