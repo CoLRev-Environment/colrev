@@ -118,6 +118,7 @@ The manual is available under the `Creative Commons Attribution-NonCommercial-No
    :maxdepth: 2
    :caption: Manual
 
+   installation
    manual/operations
    manual/workflow
    manual/problem_formulation
@@ -130,13 +131,6 @@ The manual is available under the `Creative Commons Attribution-NonCommercial-No
    manual/collaboration
    manual/packages
    manual/appendix
-
-.. toctree::
-   :hidden:
-   :maxdepth: 1
-   :caption: Getting started
-
-   installation
 
 .. toctree::
    :hidden:

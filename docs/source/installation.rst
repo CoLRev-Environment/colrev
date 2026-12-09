@@ -17,6 +17,21 @@ CoLRev uses Git to version your review project. If you have not configured your 
    git config --global user.name "Your Name"
    git config --global user.email "you@example.com"
 
+Optional: SSH access to a shared project
+----------------------------------------
+
+If your review project is synced with GitHub, GitLab, or another Git hosting service, you can configure SSH key authentication for remote Git operations. This is optional; HTTPS access works too.
+
+Create an SSH key pair and add the public key to your hosting account, following the instructions for your service. For example, see GitHub's `SSH key setup guide <https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent>`__ or GitLab's `SSH key documentation <https://docs.gitlab.com/user/ssh/>`__.
+
+Test the connection by replacing ``github.com`` with your Git host, if needed:
+
+.. code-block:: bash
+
+   ssh -T git@github.com
+
+When using SSH, use the SSH remote URL provided by your hosting service (for example, ``git@github.com:USER/REPOSITORY.git``) when connecting to the shared project.
+
 The commands below use a Linux or macOS shell. On Windows, first install WSL2 with Ubuntu using the :doc:`WSL2 setup instructions </dev_docs/setup/windows_wsl2>`, then return here and run the commands inside Ubuntu. You can skip the developer-specific steps on that page.
 
 Install
