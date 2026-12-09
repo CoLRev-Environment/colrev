@@ -211,6 +211,10 @@ class Load(colrev.process.operation.Operation):
                 msg=f"{source.source_identifier} has no records to load"
             )
         for source_record in source_records_list:
+            empty_fields = [key for key, value in source_record.items() if value == ""]
+            for key in empty_fields:
+                del source_record[key]
+
             if not all(x in source_record for x in [Fields.ID, Fields.ENTRYTYPE]):
                 raise colrev_exceptions.ImportException(
                     f"Record should have keys {Fields.ID} and {Fields.ENTRYTYPE}"
@@ -227,11 +231,6 @@ class Load(colrev.process.operation.Operation):
                 raise colrev_exceptions.ImportException(
                     f"Keys should be lower case ({source_record.keys()})"
                 )
-            if any(x == "" for x in source_record.values()):
-                raise colrev_exceptions.ImportException(
-                    f"Values should not be empty ({source_record})"
-                )
-
             for key in list(source_record.keys()):
                 if "." in key:  # namespaced key
                     continue
