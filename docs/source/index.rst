@@ -100,7 +100,6 @@ Completing a literature review should be as simple as running the following comm
    # Complete the forms of data analysis and synthesis, as specified in the settings
    colrev data
 
-Further information is provided in the :doc:`documentation <index>`.
 The manual explains how to use the functionality of CoLRev when conducting a literature review. It covers the user workflow, the processing operations, as well as collaboration and curation.
 It does not explain the design and architecture of CoLRev, which are covered in the :doc:`colrev framework </foundations/cep/cep001_framework>` and the :doc:`API reference </dev_docs/api>`.
 Our goal is to provide a manual that is self-contained. Yet, it can help to be familiar with the basics of git - for example, by catching up with one of the interactive and free tutorials available online (`tutorial <https://learngitbranching.js.org/>`_).
@@ -141,8 +140,6 @@ The manual is available under the `Creative Commons Attribution-NonCommercial-No
    dev_docs/packages
    dev_docs/dev_status
    dev_docs/api
-   Github repository <https://github.com/CoLRev-Environment/colrev>
-   PyPI <https://pypi.org/project/colrev/>
 
 .. toctree::
    :hidden:
