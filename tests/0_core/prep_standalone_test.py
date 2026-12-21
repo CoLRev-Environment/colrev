@@ -15,12 +15,9 @@ import colrev.record.record
 import colrev.record.record_similarity
 import colrev.ui_cli.cli
 from colrev.constants import EndpointType, Fields
-from colrev.ops.prep_standalone import (
-    StandalonePreparationError as StandalonePreparationError,
-    prepare_standalone_file as prepare_standalone_file,
-    StandalonePrepContext as StandalonePrepContext,
-)
-
+from colrev.ops.prep_standalone import StandalonePreparationError as StandalonePreparationError
+from colrev.ops.prep_standalone import StandalonePrepContext as StandalonePrepContext
+from colrev.ops.prep_standalone import prepare_standalone_file as prepare_standalone_file
 from colrev.packages.crossref.src.crossref_prep import CrossrefMetadataPrep
 from colrev.packages.dblp.src import dblp as dblp_connector
 from colrev.packages.dblp.src.dblp_metadata_prep import DBLPMetadataPrep
