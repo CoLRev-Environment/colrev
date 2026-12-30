@@ -22,6 +22,7 @@
 .. |DOCUMENTATION| image:: /_static/svg/iconmonstr-book-17.svg
    :width: 15
    :alt: Documentation
+
 colrev.crossref
 ===============
 
@@ -61,17 +62,6 @@ Summary
 
 `Crossref <https://www.crossref.org/>`_ is a SearchSource that contains metadata deposited by publishers.
 It is cross-disciplinary and has a size of over 125,000,000 records.
-
-Email configuration
--------------------
-
-Crossref requests should include a valid contact email address. CoLRev uses the email address from your Git configuration by default. To set or override it, define the `CROSSREF_EMAIL` environment variable:
-
-.. code-block:: bash
-
-   export CROSSREF_EMAIL="your@email.com"
-
-To keep this setting for future terminal sessions, add the command to your shell's startup file (for example, `~/.bashrc`).
 
 search
 ------
@@ -161,6 +151,6 @@ Links
 
 
 * `Crossref <https://www.crossref.org/>`_
-* `License <https://www.crossref.org/documentation/schema-library/markup-guide-metadata-segments/license-information/>`_
+* `License <https://www.crossref.org/documentation/retrieve-metadata/rest-api/rest-api-metadata-license-information/>`_
 * `Crossref types <https://api.crossref.org/types>`_
 * `Issue: AND Operators not yet supported <https://github.com/fabiobatalha/crossrefapi/issues/20>`_
